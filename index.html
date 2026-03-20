@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🐢 瓶蓋小海龜工坊</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: -apple-system, 'Noto Sans TC', sans-serif;
+  background: #0077B6;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+#game-container {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100vh;
+  position: relative;
+  overflow: hidden;
+}
+.screen {
+  display: none;
+  width: 100%;
+  min-height: 100vh;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 16px;
+  position: absolute;
+  top: 0; left: 0;
+}
+.screen.active { display: flex; }
+
+/* ── START ── */
+#screen-start {
+  background: linear-gradient(180deg, #03045E 0%, #023E8A 25%, #0077B6 55%, #48CAE4 100%);
+  justify-content: center;
+  gap: 10px;
+}
+.bubble {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.12);
+  animation: rise linear infinite;
+  pointer-events: none;
+}
+@keyframes rise {
+  0%   { transform: translateY(110vh); opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { transform: translateY(-60px); opacity: 0; }
+}
+.turtle-hero {
+  font-size: 5.5rem;
+  animation: float 2.5s ease-in-out infinite;
+  z-index: 1;
+}
+@keyframes float {
+  0%,100% { transform: translateY(0); }
+  50%      { transform: translateY(-14px); }
+}
+.start-title {
+  font-size: 2rem; font-weight: 900;
+  color: #fff; text-align: center;
+  text-shadow: 0 4px 12px rgba(0,0,0,.35);
+  line-height: 1.25; z-index: 1;
+}
+.start-sub {
+  font-size: 1rem; color: #ADE8F4;
+  text-align: center; z-index: 1;
+  margin-bottom: 10px;
+}
+.start-hint {
+  font-size: 0.78rem; color: rgba(255,255,255,.55);
+  text-align: center; z-index: 1; margin-top: 14px;
+}
+
+/* ── BUTTONS ── */
+.btn {
+  border: none; border-radius: 50px; cursor: pointer;
+  font-family: inherit; font-weight: 700;
+  transition: transform .1s, box-shadow .1s;
+  z-index: 1;
+}
+.btn:active { transform: scale(.94); }
+.btn-primary {
+  background: linear-gradient(135deg,#FF6B6B,#FF8E53);
+  color: #fff; padding: 15px 48px; font-size: 1.2rem;
+  box-shadow: 0 6px 20px rgba(255,107,107,.5);
+}
+.btn-secondary {
+  background: linear-gradient(135deg,#00B4D8,#0096C7);
+  color: #fff; padding: 13px 36px; font-size: 1rem;
+  box-shadow: 0 4px 14px rgba(0,180,216,.35);
+  margin-top: 12px;
+}
+.btn:disabled { opacity: .45; pointer-events: none; }
+
+/* ── ACT 1 ── */
+#screen-act1 {
+  background: linear-gradient(180deg,#03045E 0%,#023E8A 18%,#0077B6 55%,#48CAE4 100%);
+  padding: 0;
+}
+.act1-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  width: 100%; padding: 14px 18px; color: #fff;
+}
+.lives-txt { font-size: 1.35rem; min-width: 80px; }
+.caps-txt  { font-size: .95rem; font-weight: 700; color: #ADE8F4; }
+.timer-txt { font-size: 1.25rem; font-weight: 900; color: #FF6B6B; min-width: 60px; text-align: right; }
+.pbar-wrap { width: calc(100% - 36px); height: 11px; background: rgba(255,255,255,.2); border-radius: 6px; margin: 0 18px 8px; overflow: hidden; }
+.pbar      { height: 100%; background: linear-gradient(90deg,#52B788,#95D5B2); border-radius: 6px; transition: width .3s; }
+#game-canvas { width: 100%; flex: 1; display: block; touch-action: none; }
+
+/* ── ACT 2 ── */
+#screen-act2 { background: linear-gradient(180deg,#CAF0F8,#ADE8F4); }
+.act-title { font-size: 1.5rem; font-weight: 900; color: #023E8A; text-align: center; }
+.act-sub   { font-size: .85rem; color: #0077B6; text-align: center; margin-bottom: 16px; }
+.steps { display: flex; gap: 6px; width: 100%; margin-bottom: 16px; }
+.step {
+  flex: 1; padding: 6px 2px; border-radius: 20px; text-align: center;
+  font-size: .68rem; font-weight: 700;
+  background: rgba(0,119,182,.13); color: #0077B6; transition: all .3s;
+}
+.step.active { background: #0077B6; color: #fff; box-shadow: 0 3px 10px rgba(0,119,182,.3); }
+.step.done   { background: #52B788; color: #fff; }
+
+.turtle-preview {
+  width: 140px; height: 140px; position: relative; margin: 4px auto 10px;
+}
+.turtle-preview svg { width: 100%; height: 100%; }
+.acc-badge { position: absolute; top: -8px; right: -8px; font-size: 1.8rem; }
+
+.design-panel { display: none; width: 100%; flex-direction: column; align-items: center; }
+.design-panel.active { display: flex; }
+.panel-lbl { font-size: .95rem; font-weight: 700; color: #023E8A; margin-bottom: 6px; text-align: center; }
+
+/* wash */
+.wash-area {
+  width: 240px; height: 180px;
+  background: linear-gradient(180deg,#90E0EF,#48CAE4);
+  border-radius: 18px; position: relative; overflow: hidden; margin: 8px 0;
+}
+.wb {
+  position: absolute; width: 44px; height: 44px; border-radius: 50%;
+  background: rgba(255,255,255,.7); border: 2px solid rgba(255,255,255,.5);
+  display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
+  cursor: pointer; box-shadow: inset 0 0 8px rgba(255,255,255,.4);
+  animation: wb-pulse 2s ease-in-out infinite;
+  transition: transform .2s, opacity .2s;
+}
+@keyframes wb-pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
+.wash-cnt { font-size: 1.8rem; font-weight: 900; color: #0077B6; }
+
+/* press */
+.press-outer {
+  width: 150px; height: 150px; border-radius: 50%;
+  background: linear-gradient(135deg,#FF6B6B,#FF8E53);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.8rem; cursor: pointer;
+  box-shadow: 0 8px 24px rgba(255,107,107,.4);
+  transition: transform .08s; user-select: none;
+  margin: 10px 0;
+}
+.press-outer:active { transform: scale(.9); }
+.press-pw { width: 200px; height: 14px; background: rgba(0,119,182,.2); border-radius: 7px; overflow: hidden; margin-bottom: 12px; }
+.press-pb { height: 100%; width: 0; background: linear-gradient(90deg,#FF6B6B,#FF8E53); border-radius: 7px; transition: width .08s linear; }
+
+/* color */
+.color-grid { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-bottom: 14px; }
+.col-opt {
+  width: 50px; height: 50px; border-radius: 50%; cursor: pointer;
+  border: 4px solid transparent;
+  box-shadow: 0 4px 10px rgba(0,0,0,.15);
+  transition: transform .2s, border-color .2s;
+}
+.col-opt.selected { border-color: #023E8A; transform: scale(1.18); }
+
+/* charm */
+.charm-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; width: 100%; max-width: 300px; margin-bottom: 14px; }
+.charm-opt {
+  aspect-ratio: 1; border-radius: 14px; background: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; border: 3px solid transparent;
+  box-shadow: 0 3px 10px rgba(0,0,0,.1); font-size: 1.7rem; gap: 1px;
+  transition: transform .15s, border-color .15s;
+}
+.charm-opt span { font-size: .58rem; color: #0077B6; font-weight: 700; }
+.charm-opt.selected { border-color: #023E8A; background: #EBF8FF; transform: scale(1.06); }
+
+/* ── QUIZ ── */
+#screen-quiz { background: linear-gradient(180deg,#CAF0F8,#ADE8F4); }
+.qprog { font-size: .88rem; font-weight: 700; color: #0077B6; margin-bottom: 14px; }
+.qcard {
+  background: #fff; border-radius: 20px; padding: 20px 18px;
+  width: 100%; box-shadow: 0 6px 20px rgba(0,0,0,.08); margin-bottom: 16px;
+}
+.qicon { font-size: 2.2rem; text-align: center; margin-bottom: 8px; }
+.qtext { font-size: 1rem; font-weight: 700; color: #023E8A; text-align: center; line-height: 1.55; }
+.opts { display: flex; flex-direction: column; gap: 9px; width: 100%; }
+.opt-btn {
+  background: #fff; border: 2px solid #ADE8F4; border-radius: 13px;
+  padding: 13px 18px; font-size: .93rem; font-weight: 700; color: #023E8A;
+  cursor: pointer; text-align: left; font-family: inherit;
+  transition: all .18s;
+}
+.opt-btn:active { transform: scale(.98); }
+.opt-btn.correct { background: #D8F3DC; border-color: #52B788; color: #1B4332; }
+.opt-btn.wrong   { background: #FFE5E5; border-color: #FF6B6B; color: #7D0000; }
+.feedback {
+  background: #fff; border-radius: 14px; padding: 14px 16px; width: 100%;
+  box-shadow: 0 4px 14px rgba(0,0,0,.07); margin-top: 12px;
+  text-align: center; font-size: .9rem; color: #023E8A; line-height: 1.55;
+}
+
+/* ── FINAL ── */
+#screen-final { background: linear-gradient(180deg,#023E8A,#0077B6 40%,#00B4D8); }
+.final-title { color: #fff; font-size: 1.4rem; font-weight: 900; margin-bottom: 18px; text-align: center; }
+.passport {
+  background: #fff; border-radius: 24px; padding: 22px 18px;
+  width: 100%; max-width: 320px;
+  box-shadow: 0 10px 40px rgba(0,0,0,.22); text-align: center;
+  position: relative; overflow: hidden;
+}
+.passport::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 7px;
+  background: linear-gradient(90deg,#FF6B6B,#FF9F43,#52B788,#00B4D8);
+}
+.pp-head   { font-size: .88rem; font-weight: 900; color: #0077B6; letter-spacing: 2px; margin-bottom: 4px; }
+.pp-lbl    { font-size: .78rem; color: #999; margin-bottom: 6px; }
+.pp-turtle { margin: 8px auto; width: 110px; height: 110px; position: relative; }
+.pp-turtle svg { width: 100%; height: 100%; }
+.pp-charm  { position: absolute; top: -8px; right: -8px; font-size: 1.7rem; }
+.pp-input  {
+  border: 2px solid #ADE8F4; border-radius: 10px; padding: 8px 14px;
+  font-size: 1.1rem; font-weight: 700; color: #023E8A;
+  text-align: center; width: 100%; font-family: inherit; outline: none;
+  margin-bottom: 12px;
+}
+.pp-input:focus { border-color: #0077B6; }
+.pp-stats  { display: flex; justify-content: space-around; padding-top: 14px; border-top: 1px dashed #ADE8F4; }
+.stat-v    { font-size: 1.7rem; font-weight: 900; color: #0077B6; }
+.stat-l    { font-size: .68rem; color: #999; }
+.pp-badge  {
+  background: linear-gradient(135deg,#52B788,#2D6A4F);
+  color: #fff; border-radius: 11px; padding: 7px 14px;
+  font-size: .82rem; font-weight: 700; margin-top: 14px; display: inline-block;
+}
+.screenshot-hint { color: rgba(255,255,255,.6); font-size: .78rem; text-align: center; margin-top: 10px; }
+
+/* ── OVERLAY ── */
+.overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.72);
+  display: none; align-items: center; justify-content: center; z-index: 100;
+}
+.overlay.show { display: flex; }
+.ov-box  { background: #fff; border-radius: 22px; padding: 28px 24px; text-align: center; max-width: 290px; width: 90%; }
+.ov-icon { font-size: 3.5rem; margin-bottom: 8px; }
+.ov-t    { font-size: 1.4rem; font-weight: 900; color: #023E8A; margin-bottom: 8px; }
+.ov-txt  { color: #555; font-size: .92rem; line-height: 1.55; margin-bottom: 18px; }
+
+/* ── PARTICLES ── */
+.particle {
+  position: fixed; pointer-events: none; font-size: 1.4rem;
+  animation: pfly .9s ease-out forwards; z-index: 200;
+}
+@keyframes pfly {
+  0%   { opacity:1; transform: translate(0,0) scale(1); }
+  100% { opacity:0; transform: translate(var(--dx),var(--dy)) scale(0); }
+}
+</style>
+</head>
+<body>
+<div id="game-container">
+
+<!-- START -->
+<div class="screen active" id="screen-start">
+  <div class="turtle-hero">🐢</div>
+  <div class="start-title">瓶蓋小海龜<br>工坊</div>
+  <div class="start-sub">用廢棄瓶蓋，一起拯救海洋！</div>
+  <button class="btn btn-primary" onclick="startGame()">開始冒險 🌊</button>
+  <div class="start-hint">① 接瓶蓋　② 設計海龜　③ 永續問答</div>
+</div>
+
+<!-- ACT 1 -->
+<div class="screen" id="screen-act1">
+  <div class="act1-hdr">
+    <div class="lives-txt" id="lives-txt">❤️❤️❤️</div>
+    <div class="caps-txt"  id="caps-txt">瓶蓋: 0/10</div>
+    <div class="timer-txt" id="timer-txt">⏱ 30</div>
+  </div>
+  <div class="pbar-wrap"><div class="pbar" id="pbar" style="width:0"></div></div>
+  <canvas id="game-canvas"></canvas>
+</div>
+
+<!-- ACT 2 -->
+<div class="screen" id="screen-act2">
+  <div class="act-title">🎨 設計你的海龜！</div>
+  <div class="act-sub">用回收的瓶蓋做成獨一無二的小海龜</div>
+  <div class="steps">
+    <div class="step active" id="st-wash">💧洗淨</div>
+    <div class="step"        id="st-press">⚙️壓制</div>
+    <div class="step"        id="st-color">🎨上色</div>
+    <div class="step"        id="st-charm">💎掛飾</div>
+  </div>
+  <div class="turtle-preview" id="tp-wrap">
+    <div id="tp-svg"></div>
+    <div class="acc-badge" id="acc-badge"></div>
+  </div>
+
+  <!-- wash -->
+  <div class="design-panel active" id="panel-wash">
+    <div class="panel-lbl">點擊所有泡泡，把瓶蓋洗乾淨！</div>
+    <div class="wash-cnt"><span id="wash-n">0</span> / 5</div>
+    <div class="wash-area" id="wash-area"></div>
+  </div>
+
+  <!-- press -->
+  <div class="design-panel" id="panel-press">
+    <div class="panel-lbl">長按按鈕，把瓶蓋壓成海龜！</div>
+    <div class="press-pw"><div class="press-pb" id="press-pb"></div></div>
+    <div class="press-outer" id="press-btn"
+         onmousedown="startPress()" ontouchstart="startPress(event)"
+         onmouseup="stopPress()"   ontouchend="stopPress()">⚙️</div>
+  </div>
+
+  <!-- color -->
+  <div class="design-panel" id="panel-color">
+    <div class="panel-lbl">選一個你喜歡的顏色！</div>
+    <div class="color-grid">
+      <div class="col-opt" style="background:#FF6B6B" data-c="#FF6B6B" onclick="pickColor(this)"></div>
+      <div class="col-opt" style="background:#FF9F43" data-c="#FF9F43" onclick="pickColor(this)"></div>
+      <div class="col-opt" style="background:#52B788" data-c="#52B788" onclick="pickColor(this)"></div>
+      <div class="col-opt" style="background:#4361EE" data-c="#4361EE" onclick="pickColor(this)"></div>
+      <div class="col-opt" style="background:#A29BFE" data-c="#A29BFE" onclick="pickColor(this)"></div>
+    </div>
+    <button class="btn btn-secondary" id="btn-color" disabled onclick="goStep('charm')">確認顏色 ✓</button>
+  </div>
+
+  <!-- charm -->
+  <div class="design-panel" id="panel-charm">
+    <div class="panel-lbl">選一個掛飾！</div>
+    <div class="charm-grid">
+      <div class="charm-opt" data-ch="🌸" onclick="pickCharm(this)">🌸<span>小花</span></div>
+      <div class="charm-opt" data-ch="⭐" onclick="pickCharm(this)">⭐<span>星星</span></div>
+      <div class="charm-opt" data-ch="🌈" onclick="pickCharm(this)">🌈<span>彩虹</span></div>
+      <div class="charm-opt" data-ch="🐚" onclick="pickCharm(this)">🐚<span>貝殼</span></div>
+    </div>
+    <button class="btn btn-secondary" id="btn-charm" disabled onclick="finishDesign()">完成設計 ✨</button>
+  </div>
+</div>
+
+<!-- QUIZ -->
+<div class="screen" id="screen-quiz">
+  <div class="act-title">🧠 永續小問答</div>
+  <div class="qprog" id="qprog">第 1 題，共 3 題</div>
+  <div class="qcard">
+    <div class="qicon" id="qicon">♻️</div>
+    <div class="qtext" id="qtext"></div>
+  </div>
+  <div class="opts" id="opts"></div>
+  <div class="feedback" id="feedback" style="display:none"></div>
+  <button class="btn btn-secondary" id="btn-next" style="display:none" onclick="nextQ()">下一題 →</button>
+</div>
+
+<!-- FINAL -->
+<div class="screen" id="screen-final">
+  <div class="final-title">🎉 你的永續護照</div>
+  <div class="passport">
+    <div class="pp-head">🌊 永續小勇士</div>
+    <div class="pp-lbl">你的海龜叫做</div>
+    <div class="pp-turtle" id="pp-turtle">
+      <div id="pp-svg"></div>
+      <div class="pp-charm" id="pp-charm"></div>
+    </div>
+    <input class="pp-input" id="name-input" type="text" placeholder="幫海龜取個名字" maxlength="10">
+    <div class="pp-stats">
+      <div><div class="stat-v" id="sv-caps">10</div><div class="stat-l">回收瓶蓋</div></div>
+      <div><div class="stat-v" id="sv-score">0/3</div><div class="stat-l">答題分數</div></div>
+      <div><div class="stat-v">🐢</div><div class="stat-l">海龜救援</div></div>
+    </div>
+    <div class="pp-badge">♻️ 我是永續小勇士！</div>
+  </div>
+  <div class="screenshot-hint">📸 截圖保存你的護照！</div>
+  <button class="btn btn-primary" onclick="restart()" style="margin-top:14px">再玩一次 🔄</button>
+</div>
+
+</div><!-- /game-container -->
+
+<!-- OVERLAY -->
+<div class="overlay" id="overlay">
+  <div class="ov-box">
+    <div class="ov-icon" id="ov-icon">🎉</div>
+    <div class="ov-t"   id="ov-t"></div>
+    <div class="ov-txt" id="ov-txt"></div>
+    <button class="btn btn-primary" onclick="ovNext()">繼續 →</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════
+//  STATE
+// ═══════════════════════════════
+const S = {
+  caps:0, lives:3, timer:30,
+  color:'#52B788', charm:'',
+  washN:0, pressVal:0,
+  qIdx:0, qScore:0,
+  timerID:null, spawnID:null, pressID:null, rafID:null,
+  ovCb:null,
+};
+
+// ═══════════════════════════════
+//  SCREEN HELPERS
+// ═══════════════════════════════
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+}
+function showOv(icon,title,txt,cb){
+  document.getElementById('ov-icon').textContent=icon;
+  document.getElementById('ov-t').textContent=title;
+  document.getElementById('ov-txt').textContent=txt;
+  document.getElementById('overlay').classList.add('show');
+  S.ovCb=cb;
+}
+function ovNext(){
+  document.getElementById('overlay').classList.remove('show');
+  if(S.ovCb){ S.ovCb(); S.ovCb=null; }
+}
+
+// ═══════════════════════════════
+//  START
+// ═══════════════════════════════
+function makeBubbles(){
+  const el=document.getElementById('screen-start');
+  for(let i=0;i<9;i++){
+    const b=document.createElement('div');
+    b.className='bubble';
+    const sz=18+Math.random()*38;
+    b.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;`+
+      `animation-duration:${4+Math.random()*7}s;animation-delay:${Math.random()*5}s;`;
+    el.appendChild(b);
+  }
+}
+function startGame(){ show('act1'); initAct1(); }
+function restart(){
+  Object.assign(S,{caps:0,lives:3,timer:30,color:'#52B788',charm:'',washN:0,pressVal:0,qIdx:0,qScore:0});
+  clearInterval(S.timerID); clearInterval(S.spawnID); clearInterval(S.pressID); cancelAnimationFrame(S.rafID);
+  document.getElementById('name-input').value='';
+  show('start');
+}
+
+// ═══════════════════════════════
+//  ACT 1 — CANVAS GAME
+// ═══════════════════════════════
+let canvas,ctx,items=[];
+
+function initAct1(){
+  S.caps=0; S.lives=3; S.timer=30; items=[];
+  canvas=document.getElementById('game-canvas');
+  ctx=canvas.getContext('2d');
+  const wrap=document.getElementById('screen-act1');
+  canvas.width=wrap.clientWidth;
+  canvas.height=wrap.clientHeight-80;
+  updateA1();
+  S.spawnID=setInterval(spawnItem,850);
+  S.timerID=setInterval(()=>{
+    S.timer--;
+    document.getElementById('timer-txt').textContent='⏱ '+S.timer;
+    if(S.timer<=0){ clearInterval(S.timerID); clearInterval(S.spawnID); setTimeout(endA1,500); }
+  },1000);
+  canvas.addEventListener('click',hitClick);
+  canvas.addEventListener('touchstart',hitTouch,{passive:false});
+  S.rafID=requestAnimationFrame(loop);
+}
+
+const CAP_COLORS=['#FF6B6B','#FF9F43','#52B788','#4361EE','#A29BFE','#F72585'];
+function spawnItem(){
+  const isCap=Math.random()<0.65;
+  items.push({
+    x:32+Math.random()*(canvas.width-64), y:-30,
+    type:isCap?'cap':'trash',
+    speed:2.2+Math.random()*2.4,
+    r:isCap?28:20,
+    rot:Math.random()*Math.PI*2,
+    rs:(Math.random()-.5)*.06,
+    color:isCap?CAP_COLORS[~~(Math.random()*CAP_COLORS.length)]:'#aaa',
+    hit:false, htimer:0,
+  });
+}
+
+function loop(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(let i=items.length-1;i>=0;i--){
+    const it=items[i];
+    if(it.hit){ it.htimer++; if(it.htimer>18){items.splice(i,1);continue;} }
+    else{
+      it.y+=it.speed; it.rot+=it.rs;
+      if(it.y>canvas.height+50){items.splice(i,1);continue;}
+    }
+    drawIt(it);
+  }
+  S.rafID=requestAnimationFrame(loop);
+}
+
+function drawIt(it){
+  ctx.save();
+  ctx.translate(it.x,it.y);
+  if(it.hit){ ctx.globalAlpha=1-it.htimer/18; const s=1+it.htimer*.06; ctx.scale(s,s); }
+  ctx.rotate(it.rot);
+  if(it.type==='cap'){
+    ctx.beginPath(); ctx.arc(0,0,it.r,0,Math.PI*2);
+    ctx.fillStyle=it.color; ctx.fill();
+    ctx.beginPath(); ctx.arc(0,0,it.r*.72,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,.28)'; ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.85)';
+    ctx.font=`bold ${it.r*.65}px sans-serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('♻',0,1);
+  } else {
+    ctx.fillStyle='rgba(200,200,200,.82)';
+    ctx.beginPath();
+    ctx.moveTo(0,-it.r); ctx.bezierCurveTo(it.r,-it.r,it.r*1.2,it.r*.5,it.r*.4,it.r);
+    ctx.lineTo(-it.r*.4,it.r); ctx.bezierCurveTo(-it.r*1.2,it.r*.5,-it.r,-it.r,0,-it.r);
+    ctx.fill();
+    ctx.strokeStyle='#FF6B6B'; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.moveTo(-it.r*.35,-it.r*.35); ctx.lineTo(it.r*.35,it.r*.35);
+    ctx.moveTo(it.r*.35,-it.r*.35); ctx.lineTo(-it.r*.35,it.r*.35);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function hitClick(e){
+  const r=canvas.getBoundingClientRect();
+  checkHit(e.clientX-r.left, e.clientY-r.top, e.clientX, e.clientY);
+}
+function hitTouch(e){
+  e.preventDefault();
+  const r=canvas.getBoundingClientRect(), t=e.touches[0];
+  checkHit(t.clientX-r.left, t.clientY-r.top, t.clientX, t.clientY);
+}
+function checkHit(x,y,sx,sy){
+  for(let i=items.length-1;i>=0;i--){
+    const it=items[i];
+    if(it.hit) continue;
+    if((x-it.x)**2+(y-it.y)**2<(it.r+12)**2){
+      it.hit=true;
+      if(it.type==='cap'){
+        S.caps++;
+        burst(sx,sy,['♻️','✨','🎉']);
+        if(S.caps>=10){ clearInterval(S.timerID); clearInterval(S.spawnID); setTimeout(endA1,400); }
+      } else {
+        S.lives--;
+        burst(sx,sy,['💔','🚫','❌']);
+        if(S.lives<=0){ clearInterval(S.timerID); clearInterval(S.spawnID); setTimeout(endA1,400); }
+      }
+      updateA1(); break;
+    }
+  }
+}
+function updateA1(){
+  const h=['💔','❤️','❤️❤️','❤️❤️❤️'];
+  document.getElementById('lives-txt').textContent=h[Math.max(0,S.lives)];
+  document.getElementById('caps-txt').textContent=`瓶蓋: ${S.caps}/10`;
+  document.getElementById('pbar').style.width=(S.caps/10*100)+'%';
+}
+function endA1(){
+  cancelAnimationFrame(S.rafID);
+  canvas.removeEventListener('click',hitClick);
+  canvas.removeEventListener('touchstart',hitTouch);
+  const n=Math.max(S.caps,1);
+  showOv(
+    S.caps>=10?'🎉':'🌊',
+    S.caps>=10?'超厲害！全部接到了！':`收集了 ${S.caps} 個瓶蓋！`,
+    `你回收了 ${n} 個瓶蓋！\n現在把它們做成可愛的小海龜吧 🐢`,
+    ()=>{ show('act2'); initAct2(); }
+  );
+}
+
+// ═══════════════════════════════
+//  ACT 2 — DESIGN
+// ═══════════════════════════════
+function initAct2(){
+  S.washN=0; S.pressVal=0; S.color='#52B788'; S.charm='';
+  document.getElementById('wash-n').textContent='0';
+  document.getElementById('press-pb').style.width='0';
+  document.getElementById('acc-badge').textContent='';
+  document.getElementById('btn-color').disabled=true;
+  document.getElementById('btn-charm').disabled=true;
+  document.querySelectorAll('.col-opt').forEach(e=>e.classList.remove('selected'));
+  document.querySelectorAll('.charm-opt').forEach(e=>e.classList.remove('selected'));
+  goStep('wash');
+  renderTurtle('tp-svg', S.color);
+  spawnBubbles();
+}
+function goStep(name){
+  document.querySelectorAll('.design-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  ['wash','press','color','charm'].forEach((s,i,a)=>{
+    const el=document.getElementById('st-'+s);
+    const idx=a.indexOf(name);
+    el.className='step'+(i<idx?' done':i===idx?' active':'');
+  });
+}
+function spawnBubbles(){
+  const area=document.getElementById('wash-area');
+  area.innerHTML='';
+  const pos=[[20,20],[140,15],[80,80],[180,55],[45,130],[160,110]];
+  pos.slice(0,5).forEach((p,i)=>{
+    const b=document.createElement('div'); b.className='wb';
+    b.style.left=p[0]+'px'; b.style.top=p[1]+'px';
+    b.style.animationDelay=(i*.35)+'s'; b.innerHTML='💧';
+    const pop=()=>{
+      if(b.dataset.p) return; b.dataset.p='1';
+      b.style.transform='scale(0)'; b.style.opacity='0';
+      S.washN++; document.getElementById('wash-n').textContent=S.washN;
+      if(S.washN>=5) setTimeout(()=>goStep('press'),400);
+    };
+    b.addEventListener('click',pop);
+    b.addEventListener('touchstart',e=>{e.preventDefault();pop();},{passive:false});
+    area.appendChild(b);
+  });
+}
+let _pDown=false;
+function startPress(e){ if(e)e.preventDefault(); if(_pDown)return; _pDown=true;
+  S.pressID=setInterval(()=>{
+    S.pressVal+=3.5;
+    document.getElementById('press-pb').style.width=Math.min(S.pressVal,100)+'%';
+    if(S.pressVal>=100){ stopPress(); setTimeout(()=>goStep('color'),300); }
+  },50);
+}
+function stopPress(){ _pDown=false; clearInterval(S.pressID); }
+
+function pickColor(el){
+  document.querySelectorAll('.col-opt').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected'); S.color=el.dataset.c;
+  renderTurtle('tp-svg',S.color);
+  document.getElementById('btn-color').disabled=false;
+}
+function pickCharm(el){
+  document.querySelectorAll('.charm-opt').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected'); S.charm=el.dataset.ch;
+  document.getElementById('acc-badge').textContent=S.charm;
+  document.getElementById('btn-charm').disabled=false;
+}
+function finishDesign(){ show('quiz'); initQuiz(); }
+
+// ═══════════════════════════════
+//  TURTLE SVG
+// ═══════════════════════════════
+function renderTurtle(containerId, color){
+  const dk=shade(color,.32);
+  document.getElementById(containerId).innerHTML=turtleSVG(color,dk);
+}
+function shade(hex,amt){
+  let r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  r=Math.max(0,~~(r*(1-amt))); g=Math.max(0,~~(g*(1-amt))); b=Math.max(0,~~(b*(1-amt)));
+  return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+function turtleSVG(c,dk){
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="63" cy="147" rx="22" ry="11" fill="${c}" transform="rotate(28 63 147)"/>
+  <ellipse cx="137" cy="147" rx="22" ry="11" fill="${c}" transform="rotate(-28 137 147)"/>
+  <ellipse cx="100" cy="108" rx="52" ry="44" fill="${c}"/>
+  <ellipse cx="100" cy="100" rx="46" ry="39" fill="${dk}"/>
+  <ellipse cx="100" cy="97"  rx="20" ry="17" fill="${c}" opacity=".6"/>
+  <ellipse cx="75"  cy="88"  rx="12" ry="10" fill="${c}" opacity=".5"/>
+  <ellipse cx="125" cy="88"  rx="12" ry="10" fill="${c}" opacity=".5"/>
+  <ellipse cx="88"  cy="116" rx="12" ry="10" fill="${c}" opacity=".5"/>
+  <ellipse cx="112" cy="116" rx="12" ry="10" fill="${c}" opacity=".5"/>
+  <ellipse cx="53"  cy="96"  rx="24" ry="13" fill="${c}" transform="rotate(-22 53 96)"/>
+  <ellipse cx="147" cy="96"  rx="24" ry="13" fill="${c}" transform="rotate(22 147 96)"/>
+  <ellipse cx="100" cy="62"  rx="14" ry="15" fill="${c}"/>
+  <circle  cx="100" cy="47"  r="21"  fill="${c}"/>
+  <circle  cx="91"  cy="42"  r="5.5" fill="white"/>
+  <circle  cx="109" cy="42"  r="5.5" fill="white"/>
+  <circle  cx="92"  cy="42"  r="3"   fill="#1a1a2e"/>
+  <circle  cx="110" cy="42"  r="3"   fill="#1a1a2e"/>
+  <circle  cx="93"  cy="41"  r="1.2" fill="white"/>
+  <circle  cx="111" cy="41"  r="1.2" fill="white"/>
+  <path d="M93,53 Q100,59 107,53" stroke="${dk}" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+  </svg>`;
+}
+
+// ═══════════════════════════════
+//  QUIZ
+// ═══════════════════════════════
+const QS=[
+  {icon:'🐢', q:'一個塑膠瓶蓋在海洋裡要多少年才能分解？',
+   opts:['約 10 年','約 100 年','約 400 年以上','會自動消失'], ans:2,
+   exp:'塑膠瓶蓋需要 400 年以上才能在自然環境中分解！所以做好回收超重要 ♻️'},
+  {icon:'🌊', q:'海龜常常誤食塑膠袋，最主要的原因是？',
+   opts:['牠們很笨','塑膠袋看起來像水母','塑膠袋有甜味','牠們喜歡顏色'], ans:1,
+   exp:'海龜的主食是水母，漂浮的塑膠袋看起來很像水母，所以常被誤食 😢'},
+  {icon:'♻️', q:'回收瓶蓋之前，最重要的一個步驟是什麼？',
+   opts:['幫它上顏色','把它洗乾淨','先曬太陽','測量大小'], ans:1,
+   exp:'洗乾淨很重要！乾淨的瓶蓋才能被完整回收再利用，就像我們今天做的！ 🌱'},
+];
+function initQuiz(){ S.qIdx=0; S.qScore=0; renderQ(); }
+function renderQ(){ 
+  const q=QS[S.qIdx];
+  document.getElementById('qprog').textContent=`第 ${S.qIdx+1} 題，共 ${QS.length} 題`;
+  document.getElementById('qicon').textContent=q.icon;
+  document.getElementById('qtext').textContent=q.q;
+  const opts=document.getElementById('opts');
+  opts.innerHTML='';
+  q.opts.forEach((o,i)=>{
+    const b=document.createElement('button'); b.className='opt-btn';
+    b.textContent=['A','B','C','D'][i]+'. '+o;
+    b.onclick=()=>answer(i,b);
+    opts.appendChild(b);
+  });
+  document.getElementById('feedback').style.display='none';
+  document.getElementById('btn-next').style.display='none';
+}
+function answer(idx,btn){
+  const q=QS[S.qIdx];
+  document.querySelectorAll('.opt-btn').forEach(b=>b.disabled=true);
+  const ok=idx===q.ans;
+  if(ok){ btn.classList.add('correct'); S.qScore++; }
+  else  { btn.classList.add('wrong'); document.querySelectorAll('.opt-btn')[q.ans].classList.add('correct'); }
+  const fb=document.getElementById('feedback');
+  fb.innerHTML=(ok?'✅ 答對了！':'❌ 答錯了...')+'<br>'+q.exp;
+  fb.style.display='block';
+  const nb=document.getElementById('btn-next');
+  nb.textContent=S.qIdx<QS.length-1?'下一題 →':'看結果 🎉';
+  nb.style.display='block';
+}
+function nextQ(){ S.qIdx++; if(S.qIdx>=QS.length) showFinal(); else renderQ(); }
+
+// ═══════════════════════════════
+//  FINAL
+// ═══════════════════════════════
+function showFinal(){
+  show('final');
+  renderTurtle('pp-svg', S.color);
+  document.getElementById('pp-charm').textContent=S.charm||'🌸';
+  document.getElementById('sv-caps').textContent=S.caps||'10';
+  document.getElementById('sv-score').textContent=`${S.qScore}/${QS.length}`;
+  setTimeout(()=>{
+    for(let i=0;i<18;i++)
+      setTimeout(()=>burst(Math.random()*window.innerWidth, Math.random()*window.innerHeight*.6,['🎉','✨','🐢','♻️','🌊']),i*90);
+  },300);
+}
+
+// ═══════════════════════════════
+//  PARTICLES
+// ═══════════════════════════════
+function burst(x,y,chars){
+  const p=document.createElement('div'); p.className='particle';
+  p.textContent=chars[~~(Math.random()*chars.length)];
+  p.style.left=x+'px'; p.style.top=y+'px';
+  p.style.setProperty('--dx',(Math.random()-.5)*130+'px');
+  p.style.setProperty('--dy',(-55-Math.random()*80)+'px');
+  document.body.appendChild(p);
+  setTimeout(()=>p.remove(),950);
+}
+
+// ═══════════════════════════════
+//  INIT
+// ═══════════════════════════════
+makeBubbles();
+</script>
+</body>
+</html>
